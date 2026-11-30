@@ -29,7 +29,7 @@ function frame(o, n, kicker, l1, l2, body) {
 <p class="yb-kick">${kicker}</p>
 <h1 class="yb-h"><span>${l1}</span><span class="w">${l2}</span></h1>
 ${body}
-<div class="yb-foot"><span class="yb-cap">yearbib.com</span><span class="yb-tag">0${n} / 07</span></div>
+<div class="yb-foot"><span class="yb-cap">yearbib.vercel.app</span><span class="yb-tag">0${n} / 07</span></div>
 </div>`;
 }
 
@@ -65,7 +65,7 @@ const CARDS = {
 ${rows.map(([l, v]) => `<div class="row"><span>${l}</span><i></i><b>${v}</b></div>`).join("")}
 ${ev >= 0.1 ? `<div class="dash"></div><div class="ev"><span>All that climbing, in Everests</span><b>${ev.toFixed(1)}×</b></div>` : ""}
 <div class="bars">${bars}</div>
-<span class="t2 c">Printed by yearbib.com</span>
+<span class="t2 c">Printed by yearbib.vercel.app</span>
 </div></div>`);
   },
 
