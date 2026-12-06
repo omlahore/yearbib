@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Yearbib</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://yearbib.vercel.app/privacy.html">
+<meta name="description" content="What Yearbib reads from your Strava export, and where it goes: nowhere. It all runs in your browser.">
+<link rel="stylesheet" href="style.css">
+<style>.legal{max-width:680px;margin:0 auto;padding:48px 20px 80px;line-height:1.6}.legal h1{font-size:40px;line-height:1.1;margin:0 0 24px}.legal h2{font-size:20px;margin:32px 0 8px}</style>
+</head>
+<body class="paper-bg">
+<main class="legal">
+<p><a href="/">Back to Yearbib</a></p>
+<h1>Privacy</h1>
+<p>Yearbib makes year-in-sport cards from the data export that Strava lets every athlete download. Everything happens inside your browser tab.</p>
+
+<h2>What Yearbib reads</h2>
+<p>From the export zip you choose, Yearbib reads three things: <code>activities.csv</code> (date, sport, distance, time and elevation for each activity), the first name in <code>profile.csv</code> (to put on the cards), and the route files of the activities it draws as maps.</p>
+
+<h2>Where that data goes</h2>
+<p>Nowhere. The zip is opened in your browser, the cards are drawn there, and nothing from the export is uploaded. Yearbib has no accounts and no database. When you close the tab, the data is gone. Yearbib does not connect to your Strava account.</p>
+
+<h2>Visit counts</h2>
+<p>The site uses Vercel Web Analytics to count page visits. It does not use cookies, and it never sees your export or your cards.</p>
+
+<h2>Check it yourself</h2>
+<p>The code is open source: <a href="https://github.com/omlahore/yearbib">github.com/omlahore/yearbib</a>.</p>
+
+<p>Yearbib is not made by or affiliated with Strava. Strava is a trademark of Strava, Inc.</p>
+</main>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>
