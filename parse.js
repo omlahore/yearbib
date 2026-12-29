@@ -57,10 +57,78 @@ export function activitiesFromCSV(text) {
   return { activities: out, skipped };
 }
 
+// Peloton's workouts CSV (Profile > Workouts > Download Workouts). It has no GPS or elevation.
+// Timestamps are local wall-clock time, so the zone suffix is dropped to keep each workout on its own day.
+export function activitiesFromPeloton(text) {
+  const [head, ...rows] = parseCSV(text.replace(/^\uFEFF/, ""));
+  const col = Object.fromEntries(head.map((h, i) => [h.trim(), i]));
+  if (!("Workout Timestamp" in col) || !("Fitness Discipline" in col)) throw new Error("This CSV is not a Peloton workout export.");
+  const out = []; let skipped = 0;
+  rows.forEach((r, i) => {
+    if (r.length < 4) return;
+    const get = name => r[col[name]] ?? "";
+    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(get("Workout Timestamp"));
+    const mi = num(get("Distance (mi)")), mph = num(get("Avg. Speed (mph)"));
+    // Scenic rides have no length, so work it out from distance and speed.
+    const moving = num(get("Length (minutes)")) * 60 || (mph ? mi / mph * 3600 : 0);
+    if (!m || (!moving && !mi)) { skipped++; return; }
+    out.push({
+      id: "p" + i, date: new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])),
+      type: get("Fitness Discipline") || "Other", name: get("Title"),
+      dist: mi * 1609.344, moving, elev: 0, file: "",
+      cal: num(get("Calories Burned")), output: num(get("Total Output")),
+    });
+  });
+  return { activities: out, skipped };
+}
+
+// Garmin Connect's Activities.csv (Activities > All Activities > Export CSV). It has no GPS, and it never says
+// whether distances are miles or kilometres: that follows the account's settings, so the caller has to say.
+// Uses the timer ("Time"), because Garmin's Moving Time drops most of a tennis match or a treadmill walk.
+const clock = s => /^\d+(:\d+)+/.test(s) ? s.split(":").reduce((t, p) => t * 60 + parseFloat(p), 0) : 0;
+export function activitiesFromGarmin(text, miles) {
+  const [head, ...rows] = parseCSV(text.replace(/^\uFEFF/, ""));
+  const col = Object.fromEntries(head.map((h, i) => [h.trim(), i]));
+  const out = []; let skipped = 0;
+  rows.forEach((r, i) => {
+    if (r.length < 4) return;
+    const get = name => r[col[name]] ?? "";
+    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(get("Date"));
+    const type = get("Activity Type") || "Other", d = num(get("Distance"));
+    const moving = clock(get("Time")) || clock(get("Moving Time")) || clock(get("Elapsed Time"));
+    if (!m || (!moving && !d) || type === "Stopwatch") { skipped++; return; }
+    // Rowing and track runs are always in metres; swims are in yards or metres.
+    const unit = /rowing|track running/i.test(type) ? 1 : /swim/i.test(type) ? (miles ? 0.9144 : 1) : miles ? 1609.344 : 1000;
+    // A climb longer than the whole route is a sensor glitch.
+    const dist = d * unit, up = num(get("Total Ascent")) * (miles ? 0.3048 : 1), elev = dist && up > dist ? 0 : up;
+    out.push({
+      id: "g" + i, date: new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6])),
+      type, name: get("Title"), dist, moving, elev,
+      file: "", cal: num(get("Calories")),
+    });
+  });
+  return { activities: out, skipped };
+}
+
+// Tells the CSVs apart by their headers, since Garmin and Strava both call theirs activities.csv.
+export async function readCSV(file, miles) {
+  const text = await file.text();
+  const head = new Set((parseCSV(text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0])[0] || []).map(h => h.trim()));
+  if (head.has("Workout Timestamp")) return readPeloton(file);
+  if (head.has("Activity Date")) return { ...activitiesFromCSV(text), firstName: "" };
+  if (head.has("Activity Type") && head.has("Date") && head.has("Time")) return { ...activitiesFromGarmin(text, miles), firstName: "", miles, timed: true, garminText: text };
+  throw new Error("This CSV is not a Peloton, Garmin or Strava export.");
+}
+
+async function readPeloton(file) {
+  const user = /^(.+?)_workouts/i.exec(file.name || "");
+  return { ...activitiesFromPeloton(await file.text()), firstName: user ? user[1].slice(0, 24) : "", miles: true, timed: true, peloton: true };
+}
+
 export async function readExport(blob) {
   const zip = await openZip(blob);
   const key = zip.names.filter(n => n.endsWith("activities.csv")).sort((a, b) => a.length - b.length)[0];
-  if (!key) throw new Error("No activities.csv in this zip. Is it the Strava bulk export?");
+  if (!key) throw new Error("This zip is not a Strava export. For Peloton or Garmin, use the CSV file they give you.");
   const base = key.slice(0, -"activities.csv".length);
   let firstName = "";
   const prof = await zip.read(base + "profile.csv");

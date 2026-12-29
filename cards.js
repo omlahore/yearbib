@@ -23,13 +23,14 @@ export function units(mi) {
   };
 }
 
-function frame(o, n, kicker, l1, l2, body) {
+// o.cap and o.tag replace the season and the card number, for cards outside the yearly set.
+export function frame(o, n, kicker, l1, l2, body) {
   return `<div class="yb-card${o.contours ? " topo" : ""}" style="--ground:${o.theme.ground};--accent:${o.theme.accent}">
-<div class="yb-top"><span class="yb-wm"><i></i>yearbib<i></i></span><span class="yb-cap">${esc(o.name)} · Season ${o.year}</span></div>
+<div class="yb-top"><span class="yb-wm"><i></i>yearbib<i></i></span><span class="yb-cap">${esc(o.name)} · ${o.cap || `Season ${o.year}`}</span></div>
 <p class="yb-kick">${kicker}</p>
 <h1 class="yb-h"><span>${l1}</span><span class="w">${l2}</span></h1>
 ${body}
-<div class="yb-foot"><span class="yb-cap">yearbib.vercel.app</span><span class="yb-tag">0${n} / 07</span></div>
+<div class="yb-foot"><span class="yb-cap">yearbib.vercel.app</span><span class="yb-tag">${o.tag || `0${n} / 0${o.total || 7}`}</span></div>
 </div>`;
 }
 
@@ -38,29 +39,29 @@ const PIN = `<svg class="pin" viewBox="0 0 220 60" aria-hidden="true"><defs><lin
 const CARDS = {
   bib(s, o) {
     const u = o.u;
-    const [num, label] = o.bib === "Hours" ? [hrs(s.moving), "Hours moving"] : o.bib === "Activities" ? [String(s.count), "Activities"] : [u.d(s.dist), u.long];
+    const [num, label] = o.bib === "Hours" ? [hrs(s.moving), o.timed ? "Hours active" : "Hours moving"] : o.bib === "Activities" ? [String(s.count), "Activities"] : [u.d(s.dist), u.long];
     return frame(o, 1, "My year in sport", "Every kilometre,", "on one bib.", `
 <div class="yb-mid"><div class="bib">
 <div class="paper bibp">
 <div class="band"><span>Yearbib</span><b>${s.year}</b></div>
 <div class="bnum"><span class="n" style="font-size:${num.length > 5 ? 290 : num.length > 4 ? 330 : 360}px">${num}</span><span class="l">${label}</span><span class="who">${esc(o.name).toUpperCase()}</span></div>
 <div class="holes">${"<i></i>".repeat(32)}</div>
-<div class="strip"><div><b>${s.count}</b><small>Activities</small></div><div><b>${hrs(s.moving)} h</b><small>Moving</small></div><div><b>${s.activeDays}</b><small>Active days</small></div></div>
+<div class="strip"><div><b>${s.count}</b><small>Activities</small></div><div><b>${hrs(s.moving)} h</b><small>${o.timed ? "Active" : "Moving"}</small></div><div><b>${s.activeDays}</b><small>Active days</small></div></div>
 </div>
 <span class="p1">${PIN}</span><span class="p2">${PIN}</span><span class="p3">${PIN}</span><span class="p4">${PIN}</span>
-</div></div>`).replace("Every kilometre,", o.u.short === "mi" ? "Every mile," : "Every kilometre,");
+</div></div>`).replace("Every kilometre,", o.bib === "Hours" ? "Every hour," : o.bib === "Activities" ? "Every workout," : o.u.short === "mi" ? "Every mile," : "Every kilometre,");
   },
 
   results(s, o) {
     const u = o.u, ev = s.elev / EVEREST_M;
-    const rows = [["Moving time", hm(s.moving)], ["Elevation gain", u.e(s.elev)], ["Activities", s.count], ["Active days", s.activeDays], ["Longest streak", `${s.streak} day${s.streak === 1 ? "" : "s"}`], ["Weekly average", `${u.d(s.weekly / 1, 1)} ${u.short}`]];
+    const rows = [...(s.dist ? [[o.timed ? "Active time" : "Moving time", hm(s.moving)]] : []), !s.elev && s.cal ? ["Calories", fmt(s.cal)] : ["Elevation gain", u.e(s.elev)], ["Activities", s.count], ["Active days", s.activeDays], ["Longest streak", `${s.streak} day${s.streak === 1 ? "" : "s"}`], ...(s.dist ? [["Weekly average", `${u.d(s.weekly / 1, 1)} ${u.short}`]] : [])];
     let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     const bars = Array.from({ length: 46 }, () => `<i style="width:${rnd() < .35 ? 7 : 3}px"></i>`).join("");
     return frame(o, 2, "Official results", "The year,", "in numbers.", `
 <div class="yb-mid gap"><div class="paper slip">
 <div class="sh"><span class="t1">YEARBIB TIMING</span><span class="t2">Season ${s.year} · ${esc(o.name)}</span></div>
 <div class="dash"></div>
-<div class="tot"><span class="t2">Total distance</span><b>${u.d(s.dist, 1)} ${u.short}</b></div>
+<div class="tot">${s.dist ? `<span class="t2">Total distance</span><b>${u.d(s.dist, 1)} ${u.short}</b>` : `<span class="t2">Total time</span><b>${hm(s.moving)}</b>`}</div>
 <div class="dash"></div>
 ${rows.map(([l, v]) => `<div class="row"><span>${l}</span><i></i><b>${v}</b></div>`).join("")}
 ${ev >= 0.1 ? `<div class="dash"></div><div class="ev"><span>All that climbing, in Everests</span><b>${ev.toFixed(1)}×</b></div>` : ""}
@@ -71,7 +72,7 @@ ${ev >= 0.1 ? `<div class="dash"></div><div class="ev"><span>All that climbing, 
 
   sport(s, o) {
     const list = s.sports.slice(0, 4), max = list[0]?.moving || 1, topS = list[0];
-    const verb = { Run: "running", Ride: "riding", Walk: "walking", Swim: "swimming", Other: "training" };
+    const verb = { Run: "running", Ride: "riding", Walk: "walking", Swim: "swimming", Strength: "strength training", Other: "training" };
     return frame(o, 3, "By sport", "Where the", "hours went.", `
 <div class="yb-mid"><div class="lanes">
 ${list.map((sp, i) => `<div class="lane"><span class="ln">${i + 1}</span><div class="lc"><div class="lt"><b>${sp.name}</b><span>${hrs(sp.moving)} h · ${sp.dist > 0 ? `${o.u.d(sp.dist)} ${o.u.short} · ` : ""}${sp.count}×</span></div><div class="yb-track"><div style="width:${Math.max(3, Math.round(sp.moving / max * 100))}%;background:${i === 0 ? "var(--accent)" : "#DDE1D2"}"></div></div></div></div>`).join("")}
@@ -117,11 +118,12 @@ ${list.map((sp, i) => `<div class="lane"><span class="ln">${i + 1}</span><div cl
     const cap = a => `<span class="nm">${esc(a.name || a.type)}</span><span class="dt">${dayName(a.date)}</span>`;
     const L = s.longest, others = s.acts.filter(a => a !== L), pick = k => others.reduce((b, a) => (!b || a[k] > b[k] ? a : b), null);
     const C = s.biggestClimb === L ? pick("elev") : s.biggestClimb, T = s.longestTime === L ? pick("moving") : s.longestTime;
+    const O = !s.elev && s.acts.reduce((b, a) => ((a.output || 0) > (b?.output || 0) ? a : b), null);
     return frame(o, 6, "Big days", "The ones you", "remember.", `
 <div class="yb-mid col yb-big">
 <div class="bigone">${medal(360, "var(--accent)", "Longest", u.d(L.dist), u.short.toUpperCase(), "lg")}${cap(L)}</div>
 <div class="two">
-${C && C.elev > 0 ? `<div>${medal(250, "#DDE1D2", "Most climbing", u.e(C.elev).replace(/ (m|ft)$/, ""), o.u.short === "mi" ? "FT" : "M", "sm")}${cap(C)}</div>` : ""}
+${C && C.elev > 0 ? `<div>${medal(250, "#DDE1D2", "Most climbing", u.e(C.elev).replace(/ (m|ft)$/, ""), o.u.short === "mi" ? "FT" : "M", "sm")}${cap(C)}</div>` : O ? `<div>${medal(250, "#DDE1D2", "Top output", fmt(O.output), "KJ", "sm")}${cap(O)}</div>` : ""}
 ${T ? `<div>${medal(250, "#C9A77C", "Longest time", hm(T.moving).replace(" h ", ":").replace(" m", ""), "HOURS", "sm")}${cap(T)}</div>` : ""}
 </div></div>`);
   },

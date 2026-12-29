@@ -1,4 +1,4 @@
-export const groupOf = t => /run/i.test(t) ? "Run" : /ride|bike|cycl|velomobile|handcycle/i.test(t) ? "Ride" : /walk|hike/i.test(t) ? "Walk" : /swim/i.test(t) ? "Swim" : "Other";
+export const groupOf = t => /run/i.test(t) ? "Run" : /ride|bike|cycl|velomobile|handcycle/i.test(t) ? "Ride" : /walk|hik/i.test(t) ? "Walk" : /swim/i.test(t) ? "Swim" : /strength|weight/i.test(t) ? "Strength" : "Other";
 export const EVEREST_M = 8849;
 const DAY = 864e5;
 const dayKey = d => d.toISOString().slice(0, 10);
@@ -11,7 +11,7 @@ export function yearStats(all, year, sport = "All") {
   const acts = all
     .filter(a => a.date.getUTCFullYear() === year && (sport === "All" || groupOf(a.type) === sport))
     .sort((a, b) => a.date - b.date);
-  const sum = (xs, k) => xs.reduce((s, a) => s + a[k], 0);
+  const sum = (xs, k) => xs.reduce((s, a) => s + (a[k] || 0), 0);
 
   const perDay = new Map();
   for (const a of acts) perDay.set(dayKey(a.date), (perDay.get(dayKey(a.date)) || 0) + a.moving);
@@ -45,7 +45,7 @@ export function yearStats(all, year, sport = "All") {
 
   return {
     year, sport, acts,
-    count: acts.length, dist, moving: sum(acts, "moving"), elev: sum(acts, "elev"),
+    count: acts.length, dist, moving: sum(acts, "moving"), elev: sum(acts, "elev"), cal: sum(acts, "cal"),
     activeDays: days.length, daysInYear: (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0 ? 366 : 365,
     perDay, streak: best, streakStart, streakEnd,
     months, bestMonth: months.reduce((b, m) => (m.moving > b.moving ? m : b), months[0]), avgMonth,
